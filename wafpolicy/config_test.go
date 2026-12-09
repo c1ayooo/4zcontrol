@@ -77,6 +77,11 @@ func TestValidateRejectsBadConfig(t *testing.T) {
 			cfg:  Config{Version: ConfigVersion, ChallengeFeatures: []string{"", "cf-mitigated"}},
 			want: "challenge_features[0]",
 		},
+		{
+			name: "negative slowdown",
+			cfg:  Config{Version: ConfigVersion, SlowdownMS: -1},
+			want: "slowdown_ms",
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -88,6 +93,19 @@ func TestValidateRejectsBadConfig(t *testing.T) {
 				t.Errorf("error %q does not name %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestValidateSlowdownZeroMeansOff pins the no-preset rule for the outbound
+// slowdown interval: zero (the absent field's decode) is a legal config that
+// means "no slowdown", not an error and not a default number; only a negative
+// value is a configuration typo and refuses with the field named.
+func TestValidateSlowdownZeroMeansOff(t *testing.T) {
+	if _, err := Validate(Config{Version: ConfigVersion, SlowdownMS: 0}); err != nil {
+		t.Fatalf("Validate(zero slowdown): %v", err)
+	}
+	if _, err := Validate(Config{Version: ConfigVersion, SlowdownMS: 2000}); err != nil {
+		t.Fatalf("Validate(positive slowdown): %v", err)
 	}
 }
 

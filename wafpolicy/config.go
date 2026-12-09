@@ -20,6 +20,11 @@ type Config struct {
 	BlockedStatuses     []int    `json:"blocked_statuses"`
 	RateLimitedStatuses []int    `json:"rate_limited_statuses"`
 	ChallengeFeatures   []string `json:"challenge_features"`
+	// SlowdownMS is the minimum interval between the slowed session's outbound
+	// calls once a WAF is identified, in milliseconds. Zero (the absent
+	// field's decode) means no slowdown — the package presets no number — and
+	// a negative value is a configuration typo that Validate refuses.
+	SlowdownMS int `json:"slowdown_ms,omitempty"`
 }
 
 // Validate checks every field against the closed rules and returns the
@@ -45,6 +50,9 @@ func Validate(cfg Config) (Thresholds, error) {
 		if strings.TrimSpace(feature) == "" {
 			return Thresholds{}, fmt.Errorf("challenge_features[%d]: 特征串不能为空白，收到 %q", i, feature)
 		}
+	}
+	if cfg.SlowdownMS < 0 {
+		return Thresholds{}, fmt.Errorf("slowdown_ms: 出站最小间隔不能为负数，收到 %d", cfg.SlowdownMS)
 	}
 	return Thresholds{
 		BlockedStatuses:     blocked,

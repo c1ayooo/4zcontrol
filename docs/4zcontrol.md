@@ -5,7 +5,7 @@
 ## 与其他仓的边界
 
 - 本仓只给判定与原因码；项目暂停的登记、恢复与审计在外壳 4zrcin 的 `internal/lifecycle`，通知在 4znotify。
-- 需要在节点上生效的行为放在 `extension/`，由引擎在 `pkg/assembly` 装配。当前仓库还没有 `extension/`：唯一落过地的节点侧行为是 WAF 的定点暂停判定，归外壳的 `internal/wafwatch`（判定输入是本仓 `wafpolicy` 的校验结果）；wafpolicy 的出站减速 API（`Gate`/`Wait`）已就绪但第一版不接——减速不做是既定取舍，`extension/` 等接减速时再建。
+- 需要在节点上生效的行为放在 `extension/`，由引擎在 `pkg/assembly` 装配。已落地的有 `extension/wafslowdown`（WAF 出站减速的节点侧：按控制面挂在该轮 extensions 上的 `4zrcin.WafSlowdown` 载荷，在 tool.before 边界用 `wafpolicy.Gate` 串行化该会话的出站工具调用并保持最小间隔；子会话继承同一时间线，载荷缺席的轮次清门）。WAF 的识别与定点暂停判定归外壳的 `internal/wafwatch`（判定输入是本仓 `wafpolicy` 的校验结果）。
 
 ## runwindow：每日运行窗口
 
@@ -55,7 +55,7 @@
 
 ### 配置（外壳下发，操作员填）
 
-- `Config`：配置的线格式，`Version`（仅支持 `ConfigVersion`=1）加三组操作员输入——`blocked_statuses`、`rate_limited_statuses`、`challenge_features`。`Validate(cfg)` 全字段校验并返回 `Evaluate` 用的 `Thresholds`：版本不符、状态码不在 100–599、同一组内状态码重复、特征串为空白，各自报错并点名字段；不预置任何数值，全空配置合法（等于什么都确认不了，与不配置同一效果）。挑战特征校验后在 `Config` 上原样带回（子串匹配、不改写空白）——改写会让校验与匹配对不上。两组状态码之间允许重叠：`Evaluate` 的固定优先级（挑战 > 封禁 > 限流）已定序，调用方把共享状态码放进想要上报原因的组即可。特征串的**匹配**是调用方的事：本包不读页面内容。
+- `Config`：配置的线格式，`Version`（仅支持 `ConfigVersion`=1）加四组操作员输入——`blocked_statuses`、`rate_limited_statuses`、`challenge_features`、`slowdown_ms`（出站最小间隔毫秒）。`Validate(cfg)` 全字段校验并返回 `Evaluate` 用的 `Thresholds`：版本不符、状态码不在 100–599、同一组内状态码重复、特征串为空白、`slowdown_ms` 为负，各自报错并点名字段；不预置任何数值——`slowdown_ms` 缺省/0 = 不减速（外壳据此不挂减速载荷），全空配置合法（等于什么都确认不了，与不配置同一效果）。挑战特征校验后在 `Config` 上原样带回（子串匹配、不改写空白）——改写会让校验与匹配对不上。两组状态码之间允许重叠：`Evaluate` 的固定优先级（挑战 > 封禁 > 限流）已定序，调用方把共享状态码放进想要上报原因的组即可。特征串的**匹配**是调用方的事：本包不读页面内容。
 
 ### 输入
 
@@ -66,7 +66,7 @@
 ### 判定
 
 - `Evaluate` 归纳为封闭枚举 `none` / `suspected` / `confirmed`。确认原因互斥且优先级固定：挑战 > 封禁 > 限流（挑战页常带着本会被读成封禁的状态码到达，更具体的诊断优先）；仅指纹命中是疑似。
-- 出站减速：识别到（疑似或确认）后调用方开启 `Gate`。`Wait(last, now, minInterval)` 与 `Gate.CanSend(now)` 回答「现在能不能发、还要等多久」：间隔是不小于语义，恰好 `last+minInterval` 可发；从未发送立即可发；时钟回拨视为已等待。串行纪律由调用方执行（在外壳的出口代理处落锁），本包只算时间。
+- 出站减速：识别到（疑似或确认）后调用方开启 `Gate`。`Wait(last, now, minInterval)` 与 `Gate.CanSend(now)` 回答「现在能不能发、还要等多久」：间隔是不小于语义，恰好 `last+minInterval` 可发；从未发送立即可发；时钟回拨视为已等待。串行纪律由调用方执行——当前调用方是本仓 `extension/wafslowdown`，落点在节点的 tool.before 边界（引擎没有全局出站口，单次工具调用内部的并发出站不在约束内），本包只算时间。
 - `ShouldPause`：只有 `confirmed` 判定暂停，输出带原因码；范围固定为当前这一个意图，登记、审计与通知由外壳完成。疑似不暂停，只减速。
 
 ### 原因码与已知限制
