@@ -5,7 +5,7 @@
 ## 与其他仓的边界
 
 - 本仓只给判定与原因码；项目暂停的登记、恢复与审计在外壳 4zrcin 的 `internal/lifecycle`，通知在 4znotify。
-- 需要在节点上生效的行为放在 `extension/`，由引擎 fork 在 `cyber-scan` 根装配（补丁 37，见 `../cyber-harness/FORK.md`）。已落地的有 `extension/wafslowdown`（WAF 出站减速的节点侧：在 tool.before 边界读控制面挂在该轮请求 extensions 上的 `4zrcin.WafSlowdown` 载荷——载荷由引擎从请求挂到工具调用的运行上下文上，补丁 36——用 `wafpolicy.Gate` 让同一会话的出站工具调用保持最小间隔；载荷只属于本轮，不带载荷的轮次不减速；子会话共享父会话的时间线；读不出的载荷不减速）。WAF 的识别与定点暂停判定归外壳的 `internal/wafwatch`（判定输入是本仓 `wafpolicy` 的校验结果）。
+- 需要在节点上生效的行为放在 `extension/`，由引擎 fork 在 `cyber-scan` 根装配（补丁 39，见 `../cyber-harness/FORK.md`）。已落地的有 `extension/wafslowdown`（WAF 出站减速的节点侧：在 tool.before 边界读控制面挂在该轮请求 extensions 上的 `4zrcin.WafSlowdown` 载荷——载荷由引擎从请求挂到工具调用的运行上下文上，补丁 38——用 `wafpolicy.Gate` 让同一会话的出站工具调用保持最小间隔；载荷只属于本轮，不带载荷的轮次不减速；子会话共享父会话的时间线；读不出的载荷不减速）。WAF 的识别与定点暂停判定归外壳的 `internal/wafwatch`（判定输入是本仓 `wafpolicy` 的校验结果）。
 
 ## runwindow：每日运行窗口
 

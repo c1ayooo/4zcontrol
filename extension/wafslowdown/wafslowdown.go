@@ -8,7 +8,7 @@
 //
 // The payload is read at the tool.before boundary — the only outbound choke
 // point the engine has — from the run context, where the harness puts a turn's
-// request extensions (cyber-harness local patch 36). So the pacing is per-turn
+// request extensions (cyber-harness local patch 38). So the pacing is per-turn
 // carried state: a new turn of the same session starts its own timeline, a turn
 // whose request carries no payload is not paced at all, and a lost payload fails
 // safe to the unthrottled world rather than throttling someone else's run.
