@@ -150,6 +150,22 @@ func TestGateEnablingTwiceKeepsTimeline(t *testing.T) {
 	}
 }
 
+// 复现的失败（旧实现）：与上次发送同一时刻被判成「已等待」，共享一条时间线
+// 的两次调用（父子会话）或粗粒度时钟上连续两次快速调用被同时放行，节流形同虚设。
+// 同一时刻没有流逝任何时间，应等满整个间隔；只有时钟倒退才算已等待。
+func TestWaitAtTheSameInstantWaitsTheFullInterval(t *testing.T) {
+	last := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	if send, wait := Wait(last, last, time.Minute); send || wait != time.Minute {
+		t.Fatalf("a call at the last send's instant: send=%t wait=%v, want the full interval", send, wait)
+	}
+	if send, wait := Wait(last, last.Add(time.Nanosecond), time.Minute); send || wait != time.Minute-time.Nanosecond {
+		t.Fatalf("a call one nanosecond later: send=%t wait=%v", send, wait)
+	}
+	if send, wait := Wait(last, last.Add(-time.Nanosecond), time.Minute); !send || wait != 0 {
+		t.Fatalf("a clock that moved backwards: send=%t wait=%v, want admitted", send, wait)
+	}
+}
+
 func TestGateConcurrentUseNeverReportsNegativeWait(t *testing.T) {
 	gate := NewGate(time.Minute)
 	gate.Enable()

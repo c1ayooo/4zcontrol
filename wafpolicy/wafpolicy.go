@@ -120,10 +120,13 @@ func Evaluate(d Detection, t Thresholds) (Verdict, Reason) {
 // went out, the current instant and the caller's minimum interval, it reports
 // whether another request may go out now and how long to wait otherwise. The
 // interval is a minimum: sending exactly at last+minInterval is allowed. A
-// zero last means nothing has been sent yet; a clock that moved backwards
-// (now not after last) counts as waited.
+// zero last means nothing has been sent yet, and a clock that moved backwards
+// (now before last) counts as waited. The same instant as the last send has
+// elapsed nothing, so it waits the full interval: two calls a coarse clock
+// stamps alike — a parent and a child sharing a timeline, or two quick calls
+// in a row — are still spaced.
 func Wait(last, now time.Time, minInterval time.Duration) (bool, time.Duration) {
-	if last.IsZero() || !now.After(last) {
+	if last.IsZero() || now.Before(last) {
 		return true, 0
 	}
 	elapsed := now.Sub(last)
@@ -147,6 +150,14 @@ type Gate struct {
 // non-positive interval means no spacing beyond serialisation.
 func NewGate(minInterval time.Duration) *Gate {
 	return &Gate{minInterval: minInterval}
+}
+
+// Interval is the minimum interval the gate was built with, so a caller can
+// tell whether a turn's payload still describes the gate it is holding.
+func (g *Gate) Interval() time.Duration {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.minInterval
 }
 
 // Enable turns the gate on once a WAF is identified (suspected or
